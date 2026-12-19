@@ -202,8 +202,9 @@ export class MissionRun {
 
   dispose() {
     this.terrain.dispose();
-    this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-    const cm = this.visuals.curtainMat;
-    if (cm) { cm.map.dispose(); cm.dispose(); }
+    this.scene.traverse((o) => {   // the scene is this run's own: free all of it
+      o.geometry?.dispose();
+      for (const m of [o.material ?? []].flat()) { m.map?.dispose(); m.dispose(); }
+    });
   }
 }

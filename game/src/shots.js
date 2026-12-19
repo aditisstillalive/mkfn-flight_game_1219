@@ -33,7 +33,7 @@ export const SHOTS = {
       run.hours = 17.62;
     },
     fly: (run) => autopilot(run.plane, -0.4, 27),
-    finally: (run) => stageGhost(run, { ahead: 48, right: 14, up: 4, bank: -0.4, score: 4120, settle: 0 }),
+    finally: (run) => stageGhost(run, { ahead: 30, right: 12, up: -5, bank: -0.4, score: 4120, settle: 0 }),
   },
   /** Cliff Line: low along the sea cliffs in ridge lift, racing the best-run ghost down the ring line. */
   ridge: {
@@ -69,7 +69,7 @@ export const SHOTS = {
     fly: (run) => autopilot(run.plane, 0.18, 36),
     framing: { back: 16, up: 4.4, side: 1.5, lookAhead: 36 },
     // the bolt comes down near the cell's core, which sits ahead-left in view
-    finally(run) { run.visuals.strike(run.air.storms[0], 0.3); run.visuals.flash = 0.3; },
+    finally(run) { run.visuals.strike(run.air.storms[0], 0.3, -90); run.visuals.flash = 0.3; },
   },
   /** Mesa Crossing: short final over the threshold with airbrakes out, mesas glowing behind. */
   landing: {

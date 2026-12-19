@@ -210,10 +210,10 @@ export class AirVisuals {
   }
 
   /** A bolt from cloud base to ground, within `spread` radii of the core. */
-  strike(s, spread = 1) {
+  strike(s, spread = 1, ox = 0) {
     this.clearBolt();
     const pts = [];
-    let x = s.x + (this.rng() - 0.5) * s.radius * spread, z = s.z + (this.rng() - 0.5) * s.radius * spread, y = s.base + 200;
+    let x = s.x + ox + (this.rng() - 0.5) * s.radius * spread, z = s.z + (this.rng() - 0.5) * s.radius * spread, y = s.base + 200;
     const ground = this.land.heightAt(x, z);
     while (y > ground) {
       const nx = x + (this.rng() - 0.5) * 90, ny = y - 40 - this.rng() * 60, nz = z + (this.rng() - 0.5) * 90;
