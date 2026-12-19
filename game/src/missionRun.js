@@ -17,7 +17,7 @@ import { clamp } from './noise.js';
 const SUBSTEPS = 4;
 const CLOCK_RATE = 6;   // game seconds per real second: an hour of light passes in ten minutes
 
-/** Simple autopilot: hold a bank angle and an airspeed (used by the title flyby and screenshot scenes). */
+/** Autopilot: hold a bank and an airspeed (title flyby, screenshot scenes). */
 export function autopilot(plane, bank, speed) {
   return {
     roll: clamp((bank - plane.bank) * 3, -1, 1),
@@ -79,7 +79,7 @@ export class MissionRun {
 
   say(text, color = '#ffffff', life = 3) { this.messages.push({ text, color, life }); }
 
-  /** Distance and bearing to where the pilot should go next: the next ring, else the strip threshold. */
+  /** Where to go next: the next ring, else the strip threshold. */
   nextTarget() {
     const r = this.course.rings[this.course.nextRing];
     if (r) return { kind: 'ring', label: `RING ${this.course.nextRing + 1}/${this.course.rings.length}`, x: r.x, y: r.y, z: r.z };
@@ -87,7 +87,7 @@ export class MissionRun {
     return { kind: 'strip', label: `STRIP ${this.layout.runwayNumber}`, x: t.x, y: this.layout.runway.elev, z: t.z };
   }
 
-  /** Height left over on arrival at the strip with a straight glide at speed-to-fly (the fuel gauge). */
+  /** Height left on arrival at the strip at speed-to-fly (the fuel gauge). */
   arrivalHeight() {
     const p = this.plane, rw = this.layout.runway, t = this.course.threshold;
     const dx = t.x - p.x, dz = t.z - p.z, dist = Math.hypot(dx, dz);
@@ -203,5 +203,7 @@ export class MissionRun {
   dispose() {
     this.terrain.dispose();
     this.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    const cm = this.visuals.curtainMat;
+    if (cm) { cm.map.dispose(); cm.dispose(); }
   }
 }

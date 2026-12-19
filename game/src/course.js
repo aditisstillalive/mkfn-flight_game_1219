@@ -17,11 +17,12 @@ function runwayTexture(lengthM, number, grass) {
   for (const end of [0, 1]) {
     g.save();
     if (end) { g.translate(128, 2048); g.rotate(Math.PI); }
-    for (let k = 0; k < 8; k++) g.fillRect(8 + k * 14.5, 10, 8, 32 * pxPerM * 2);   // threshold piano keys
+    const kl = 64 * pxPerM;
+    for (let k = 0; k < 8; k++) g.fillRect(8 + k * 14.5, 10, 8, kl);   // threshold piano keys
     g.font = 'bold 44px Arial, sans-serif'; g.textAlign = 'center';
     const n = end ? number : ((number + 18 - 1) % 36) + 1;   // the approach end (canvas bottom) carries the runway's own number
-    g.save(); g.translate(64, 150); g.rotate(Math.PI); g.fillText(String(n).padStart(2, '0'), 0, 0); g.restore();
-    g.fillRect(20, 190, 20, 60 * pxPerM); g.fillRect(88, 190, 20, 60 * pxPerM);   // aiming point blocks
+    g.save(); g.translate(64, kl + 24); g.rotate(Math.PI); g.fillText(String(n).padStart(2, '0'), 0, 0); g.restore();
+    g.fillRect(20, kl + 80, 20, 60 * pxPerM); g.fillRect(88, kl + 80, 20, 60 * pxPerM);   // aiming point blocks
     g.restore();
   }
   for (let y = 260; y < 1790; y += 60) g.fillRect(61, y, 6, 34);   // centre line

@@ -33,6 +33,7 @@ export const SHOTS = {
       run.hours = 17.62;
     },
     fly: (run) => autopilot(run.plane, -0.4, 27),
+    finally: (run) => stageGhost(run, { ahead: 48, right: 14, up: 4, bank: -0.4, score: 4120, settle: 0 }),
   },
   /** Cliff Line: low along the sea cliffs in ridge lift, racing the best-run ghost down the ring line. */
   ridge: {
@@ -49,7 +50,7 @@ export const SHOTS = {
       run.plane.flightTime = 166;   // 2.1 km of ridge run at about 13 m/s made good
     },
     fly: (run) => autopilot(run.plane, -0.1, 33),
-    // placed after the settle, from the glider's final pose, so the rival sits ahead-left over the sea
+    // after the settle, so the rival sits ahead-left over the sea
     finally: (run) => stageGhost(run, { ahead: 36, right: -13, up: -8, bank: 0.3, score: 2860, settle: 0 }),
   },
   /** Storm Front: night over Lantern City, a storm cell striking beside the glider, the lit runway beyond. */
@@ -59,7 +60,7 @@ export const SHOTS = {
       const r = run.course.rings[1];
       Object.assign(run.plane, { x: r.x - 60, z: r.z + 820, y: r.y + 60, heading: 0.04, bank: 0.18, speed: 36 });
       const s = run.air.storms[0];
-      s.x = run.plane.x - 330; s.z = run.plane.z - 880; s.vx = 0; s.vz = 0;   // ahead-left, its edge on the glider
+      s.x = run.plane.x - 200; s.z = run.plane.z - 880; s.vx = 0; s.vz = 0;   // ahead-left, its edge on the glider
       run.course.nextRing = 1; run.course.rings[0].passed = true; run.ringsPassed = 1;
       run.plane.health = 74;
       run.plane.distance = 3020;
@@ -68,7 +69,7 @@ export const SHOTS = {
     fly: (run) => autopilot(run.plane, 0.18, 36),
     framing: { back: 16, up: 4.4, side: 1.5, lookAhead: 36 },
     // the bolt comes down near the cell's core, which sits ahead-left in view
-    finally(run) { run.visuals.strike(run.air.storms[0], 0.3); },
+    finally(run) { run.visuals.strike(run.air.storms[0], 0.3); run.visuals.flash = 0.3; },
   },
   /** Mesa Crossing: short final over the threshold with airbrakes out, mesas glowing behind. */
   landing: {

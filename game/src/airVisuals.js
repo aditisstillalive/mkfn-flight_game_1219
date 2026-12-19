@@ -33,7 +33,7 @@ function dotTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-/** A soft rain curtain: faint vertical streaks that fade out at the top, the sides and the ground. */
+/** Rain curtain: faint streaks fading at top, sides and ground. */
 function curtainTexture() {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 256;
@@ -103,7 +103,7 @@ export class AirVisuals {
     return g;
   }
 
-  /** A column of slow spiralling motes: the shimmer of a thermal, readable from a few kilometres. */
+  /** Slow spiralling motes: a thermal's shimmer, readable from kilometres. */
   addShimmer(t) {
     const N = 140;
     const geo = new THREE.BufferGeometry();
@@ -129,7 +129,7 @@ export class AirVisuals {
       sp.position.set((this.rng() - 0.5) * spread * 2, s.base + h * (s.top - s.base), (this.rng() - 0.5) * spread * 2);
       g.add(sp);
     }
-    // rain hangs under the cell as overlapping soft curtains: camera-facing, so no seam from any side
+    // rain: overlapping camera-facing curtains, no seam from any side
     this.curtainMat ??= new THREE.SpriteMaterial({ map: curtainTexture(), color: 0x8a94a6, transparent: true, opacity: 0.55, depthWrite: false, fog: true });
     for (let i = 0; i < 9; i++) {
       const sp = new THREE.Sprite(this.curtainMat);
@@ -194,10 +194,7 @@ export class AirVisuals {
     this.bolt = null;
   }
 
-  /**
-   * Turn the bolt's segments into two crossed ribbons each (one widened along x, one along z) so the
-   * channel keeps its width from any viewing direction: a thin white core and a wide violet glow.
-   */
+  /** Bolt segments as crossed ribbons, so the channel keeps its width from any view. */
   boltRibbons(pts, width) {
     const out = [];
     for (let i = 0; i < pts.length; i += 6) {
@@ -212,7 +209,7 @@ export class AirVisuals {
     return geo;
   }
 
-  /** Make a lightning bolt from a storm's cloud base to the ground, within `spread` radii of its core. */
+  /** A bolt from cloud base to ground, within `spread` radii of the core. */
   strike(s, spread = 1) {
     this.clearBolt();
     const pts = [];

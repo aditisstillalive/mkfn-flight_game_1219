@@ -126,7 +126,7 @@ export class Props {
       const w = 40 + rng() * 30, dp = 40 + rng() * 30;
       const box = new THREE.BoxGeometry(w, hgt, dp);
       const uv = box.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 26, uv.getY(i) * hgt / 22);
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 48, uv.getY(i) * hgt / 40);
       box.translate(bx, ground + hgt / 2, bz);
       parts.push(box);
       // the roof is its own slab, just above the box top: plain concrete, never lit like a window

@@ -119,6 +119,8 @@ export class Landscape {
       out.lerp(tmp.f.set(c.rock), smoothstep(0.42, 0.85, slope));
     }
     if (this.waterLevel > -1000 && h < this.waterLevel + 5) out.lerp(tmp.f.set(c.sand), smoothstep(this.waterLevel + 5, this.waterLevel, h));
+    // seabed in sea colour, so the sea runs on past the disc
+    if (h < this.waterLevel) out.lerp(tmp.f.set(c.water), smoothstep(this.waterLevel - 2, this.waterLevel - 10, h));
     if (b.shape === 'alps') {
       const snowLine = 1450 + 260 * mott;
       out.lerp(tmp.f.set(c.snow), smoothstep(snowLine, snowLine + 120, h) * (1 - smoothstep(0.75, 1.1, slope)));
@@ -217,7 +219,7 @@ export class TerrainStreamer {
   }
 }
 
-/** Water disc following the glider; kept inside the always-built chunks so it never overhangs the land. */
+/** Water disc following the glider, inside the built chunks. */
 export function makeWater(land, color) {
   if (land.waterLevel < -1000) return null;
   const radius = WORLD.chunkSize * WORLD.viewChunks - 150;

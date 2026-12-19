@@ -122,6 +122,7 @@ export class SkySystem {
     this.night = 1 - smoothstep(-10, 2, elev);
     this.uniforms.night.value = this.night;
     this.scene.fog.color.copy(pal.fog);
+    this.scene.fog.near = 1800 - this.night * 1000; this.scene.fog.far = 7200 - this.night * 3800;
     this.hemi.color.copy(pal.ambCol);
     this.hemi.groundColor.copy(pal.fog).multiplyScalar(0.45);
     this.hemi.intensity = this.baseHemi = pal.amb * 1.6;

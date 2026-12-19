@@ -91,7 +91,7 @@ export class AirMass {
     return t.strength * t.life * core * vert;
   }
 
-  /** Lift from wind blowing up a slope: strongest close to a windward face, gone a few hundred metres above it. */
+  /** Ridge lift: strongest close to a windward face, gone a few hundred metres above it. */
   ridgeLift(x, y, z) {
     const land = this.land, e = 45;
     const gx = (land.heightAt(x + e, z) - land.heightAt(x - e, z)) / (2 * e);

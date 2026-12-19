@@ -41,7 +41,7 @@ export class PilotInput {
   /** True once per key press for any of the codes. */
   hit(codes) { return codes.some((c) => this.pressed.has(c)); }
 
-  /** Ask for pointer lock; newer browsers return a promise that rejects (e.g. too soon after an exit). */
+  /** Pointer lock; newer browsers return a promise that may reject. */
   capturePointer() {
     if (!this.target.requestPointerLock) return;
     try {

@@ -76,7 +76,7 @@ export class Sailplane {
 
     const sinkHere = polarSink(this.speed, w);
     const trimGamma = -sinkHere / this.speed + (this.speed - TRIM_SPEED) * 0.012;
-    // the stick commands a change of flight path; hands-off, the trimmed ship settles back to its trim speed
+    // the stick changes the flight path; hands-off, the ship settles to trim speed
     let gammaRate = ctl.pitch * P.pitchRate * authority + (trimGamma - this.gamma) * 0.9 * (1 - Math.min(1, Math.abs(ctl.pitch) * 1.5));
     const cosB = Math.cos(this.bank);
     this.loadFactor = Math.cos(this.gamma) / Math.max(0.3, cosB) + this.speed * gammaRate / G;

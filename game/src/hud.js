@@ -63,8 +63,7 @@ export class FlightHud {
   }
 
   /**
-   * The HUD is laid out on a logical canvas and drawn at scale k (about 0.72 on a 1280×800 view), so the
-   * cards, tapes and panel together keep to roughly a quarter of the frame and the glider stays the hero.
+   * Laid out on a logical canvas, drawn at scale k (0.72 at 1280×800): the HUD keeps to ~a quarter of the frame.
    */
   draw(run, camera, { night }) {
     const realW = this.w, realH = this.h;
@@ -298,10 +297,10 @@ export class FlightHud {
     const overGlider = onScreen && Math.abs(s.x - gp.x) < 300 && Math.abs(s.y - gp.y) < 130;
     if (overGlider) {
       const col = t.kind === 'ring' ? '#ffd25a' : '#ffffff';
-      const ty = gp.y + 150;
+      const ty = gp.y + 150, d = s.y < ty ? -6 : 6;
       g.fillStyle = col;
-      g.beginPath(); g.moveTo(s.x, ty + 14); g.lineTo(s.x - 8, ty + 2); g.lineTo(s.x + 8, ty + 2); g.fill();
-      text(g, label, s.x, ty - 12, 14, col, 'center', '800');
+      g.beginPath(); g.moveTo(s.x, ty + 8 + d); g.lineTo(s.x - 8, ty + 8 - d); g.lineTo(s.x + 8, ty + 8 - d); g.fill();
+      text(g, label, s.x, ty + 8 - d * 3.3, 14, col, 'center', '800');
     } else if (onScreen) {
       const r = Math.max(14, Math.min(60, 2400 / Math.max(dist, 1) * 10));
       g.strokeStyle = t.kind === 'ring' ? '#ffd25a' : '#ffffff'; g.lineWidth = 2.5;
