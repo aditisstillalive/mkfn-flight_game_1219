@@ -15,6 +15,7 @@ export class ChaseCamera {
     this.roll = 0;
     this.orbit = 0;
     this.initialised = false;
+    this.framing = null;   // optional {back, up, side, lookAhead, rollFollow} for staged shots
   }
 
   cycle() { this.mode = CAMERA_MODES[(CAMERA_MODES.indexOf(this.mode) + 1) % CAMERA_MODES.length]; }
@@ -40,8 +41,9 @@ export class ChaseCamera {
     if (!this.initialised) { this.heading = plane.heading; }
     const fwd = new THREE.Vector3(Math.sin(this.heading), 0, -Math.cos(this.heading));
     const P = new THREE.Vector3(plane.x, plane.y, plane.z);
-    let back = 26, up = 6.5, lookAhead = 40, rollFollow = 0.35;
+    let back = 22, up = 5.2, lookAhead = 40, rollFollow = 0.35, side = 0;
     if (this.mode === 'far') { back = 70; up = 18; lookAhead = 60; rollFollow = 0.15; }
+    if (this.framing && this.mode === 'chase') ({ back = back, up = up, lookAhead = lookAhead, rollFollow = rollFollow, side = side } = this.framing);
     if (plane.onGround) { back = 20; up = 4; rollFollow = 0; }
     if (this.mode === 'cockpit') {
       const fwd3 = new THREE.Vector3(Math.sin(plane.heading) * Math.cos(plane.pitch), Math.sin(plane.pitch), -Math.cos(plane.heading) * Math.cos(plane.pitch));
@@ -51,7 +53,8 @@ export class ChaseCamera {
       this.initialised = false;
       return;
     }
-    const target = P.clone().addScaledVector(fwd, -back).add(new THREE.Vector3(0, up - plane.vy * 0.25, 0));
+    const right = new THREE.Vector3(Math.cos(this.heading), 0, Math.sin(this.heading));
+    const target = P.clone().addScaledVector(fwd, -back).addScaledVector(right, side).add(new THREE.Vector3(0, up - plane.vy * 0.25, 0));
     const ground = land.heightAt(target.x, target.z) + 3;
     if (target.y < ground) target.y = ground;
     if (!this.initialised) { this.pos.copy(target); this.initialised = true; }

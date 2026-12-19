@@ -112,7 +112,7 @@ export class Props {
   /** Lantern City: a street grid of lit blocks with towers in the centre, all obstacles. */
   buildCity(land, city, course, rng) {
     this.cityX = city.x; this.cityZ = city.z;
-    const parts = [], windows = [];
+    const parts = [], roofs = [], windows = [];
     const tex = windowTexture(5);
     let buildings = 0;
     for (let gx = -9; gx <= 9; gx++) for (let gz = -9; gz <= 9; gz++) {
@@ -129,6 +129,11 @@ export class Props {
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 26, uv.getY(i) * hgt / 22);
       box.translate(bx, ground + hgt / 2, bz);
       parts.push(box);
+      // the roof is its own slab, just above the box top: plain concrete, never lit like a window
+      const roof = new THREE.PlaneGeometry(w - 0.6, dp - 0.6);
+      roof.rotateX(-Math.PI / 2);
+      roof.translate(bx, ground + hgt + 0.25, bz);
+      roofs.push(roof);
       buildings++;
       if (course) course.obstacles.push({ name: 'a city tower', x: bx, z: bz, hw: w / 2, hd: dp / 2, top: ground + hgt, bottom: -1e9 });
       if (hgt > 90) windows.push(bx, ground + hgt + 3, bz);   // red roof beacons on the tall ones
@@ -138,6 +143,8 @@ export class Props {
     const mesh = new THREE.Mesh(geo, mat);
     this.group.add(mesh);
     this.cityMaterial = mat;
+    const roofMesh = new THREE.Mesh(mergeGeometries(roofs), new THREE.MeshLambertMaterial({ color: 0x3b404c }));
+    this.group.add(roofMesh);
     // street lights along the avenues
     const streets = [];
     for (let k = -9; k <= 9; k++) for (let j = -18; j <= 18; j++) {

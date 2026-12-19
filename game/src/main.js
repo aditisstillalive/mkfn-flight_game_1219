@@ -148,6 +148,7 @@ function runShot(name) {
   game.state = 'flying';
   shot.stage(run);
   run.sky.setTime(run.hours, run.def.sunAz);
+  chase.framing = shot.framing ?? null;
   chase.snap();
   const step = 1 / 30;
   for (let t = 0; t < shot.settle; t += step) {

@@ -41,7 +41,14 @@ export class PilotInput {
   /** True once per key press for any of the codes. */
   hit(codes) { return codes.some((c) => this.pressed.has(c)); }
 
-  capturePointer() { if (this.target.requestPointerLock) this.target.requestPointerLock(); }
+  /** Ask for pointer lock; newer browsers return a promise that rejects (e.g. too soon after an exit). */
+  capturePointer() {
+    if (!this.target.requestPointerLock) return;
+    try {
+      const p = this.target.requestPointerLock();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch { /* keyboard flight still works without the mouse stick */ }
+  }
   releasePointer() { if (document.pointerLockElement) document.exitPointerLock(); }
 
   /** The pilot's controls this frame: smoothed stick, brake lever rate, ballast dump and wheel brake. */

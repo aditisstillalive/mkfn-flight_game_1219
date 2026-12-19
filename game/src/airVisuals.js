@@ -33,6 +33,32 @@ function dotTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+/** A soft rain curtain: faint vertical streaks that fade out at the top, the sides and the ground. */
+function curtainTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  const rng = makeRng(77);
+  for (let i = 0; i < 220; i++) {
+    const x = 8 + rng() * 112, y = rng() * 220, len = 30 + rng() * 90;
+    const edge = 1 - Math.abs(x - 64) / 60;
+    g.strokeStyle = `rgba(210,220,235,${0.05 + 0.12 * edge * rng()})`;
+    g.lineWidth = 1 + rng() * 2.5;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4, y + len); g.stroke();
+  }
+  // fade the whole curtain at its top (cloud base) and its edges with a mask
+  g.globalCompositeOperation = 'destination-in';
+  const v = g.createLinearGradient(0, 0, 0, 256);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.15, 'rgba(0,0,0,1)'); v.addColorStop(0.85, 'rgba(0,0,0,0.8)'); v.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = v; g.fillRect(0, 0, 128, 256);
+  const h = g.createLinearGradient(0, 0, 128, 0);
+  h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.3, 'rgba(0,0,0,1)'); h.addColorStop(0.7, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = h; g.fillRect(0, 0, 128, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export class AirVisuals {
   constructor(scene, air, land, biome) {
     this.scene = scene;
@@ -103,12 +129,16 @@ export class AirVisuals {
       sp.position.set((this.rng() - 0.5) * spread * 2, s.base + h * (s.top - s.base), (this.rng() - 0.5) * spread * 2);
       g.add(sp);
     }
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(s.radius * 0.8, s.radius, s.base, 24, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x4a5060, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    shaft.position.y = s.base / 2;
-    g.add(shaft);
+    // rain hangs under the cell as overlapping soft curtains: camera-facing, so no seam from any side
+    this.curtainMat ??= new THREE.SpriteMaterial({ map: curtainTexture(), color: 0x8a94a6, transparent: true, opacity: 0.55, depthWrite: false, fog: true });
+    for (let i = 0; i < 9; i++) {
+      const sp = new THREE.Sprite(this.curtainMat);
+      const a = this.rng() * Math.PI * 2, r = Math.sqrt(this.rng()) * s.radius * 0.7;
+      const w = s.radius * (0.7 + this.rng() * 0.5), h = s.base * (0.9 + this.rng() * 0.25);
+      sp.scale.set(w, h, 1);
+      sp.position.set(Math.cos(a) * r, h / 2 - 20, Math.sin(a) * r);
+      g.add(sp);
+    }
     g.position.set(s.x, 0, s.z);
     this.group.add(g);
     return { s, g };
@@ -156,11 +186,37 @@ export class AirVisuals {
     this.group.add(this.rain);
   }
 
-  /** Make a lightning bolt from a storm's cloud base to the ground. */
-  strike(s) {
-    if (this.bolt) { this.group.remove(this.bolt); this.bolt.geometry.dispose(); }
+  /** Remove the current bolt and free its GPU buffers. */
+  clearBolt() {
+    if (!this.bolt) return;
+    this.group.remove(this.bolt);
+    for (const m of this.bolt.children) { m.geometry.dispose(); m.material.dispose(); }
+    this.bolt = null;
+  }
+
+  /**
+   * Turn the bolt's segments into two crossed ribbons each (one widened along x, one along z) so the
+   * channel keeps its width from any viewing direction: a thin white core and a wide violet glow.
+   */
+  boltRibbons(pts, width) {
+    const out = [];
+    for (let i = 0; i < pts.length; i += 6) {
+      const [ax, ay, az, bx, by, bz] = pts.slice(i, i + 6);
+      for (const [ox, oz] of [[width, 0], [0, width]]) {
+        out.push(ax - ox, ay, az - oz, ax + ox, ay, az + oz, bx + ox, by, bz + oz);
+        out.push(ax - ox, ay, az - oz, bx + ox, by, bz + oz, bx - ox, by, bz - oz);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    return geo;
+  }
+
+  /** Make a lightning bolt from a storm's cloud base to the ground, within `spread` radii of its core. */
+  strike(s, spread = 1) {
+    this.clearBolt();
     const pts = [];
-    let x = s.x + (this.rng() - 0.5) * s.radius, z = s.z + (this.rng() - 0.5) * s.radius, y = s.base + 200;
+    let x = s.x + (this.rng() - 0.5) * s.radius * spread, z = s.z + (this.rng() - 0.5) * s.radius * spread, y = s.base + 200;
     const ground = this.land.heightAt(x, z);
     while (y > ground) {
       const nx = x + (this.rng() - 0.5) * 90, ny = y - 40 - this.rng() * 60, nz = z + (this.rng() - 0.5) * 90;
@@ -168,9 +224,13 @@ export class AirVisuals {
       if (this.rng() < 0.25) pts.push(nx, ny, nz, nx + (this.rng() - 0.5) * 160, ny - 80, nz + (this.rng() - 0.5) * 160);
       x = nx; y = ny; z = nz;
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    this.bolt = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xe8f0ff, fog: false }));
+    const look = { transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending };
+    this.bolt = new THREE.Group();
+    this.bolt.add(
+      new THREE.Mesh(this.boltRibbons(pts, 9), new THREE.MeshBasicMaterial({ color: 0x8a7cff, opacity: 0.35, ...look })),
+      new THREE.Mesh(this.boltRibbons(pts, 2.2), new THREE.MeshBasicMaterial({ color: 0xf4f6ff, opacity: 1, ...look })),
+    );
+    for (const m of this.bolt.children) m.renderOrder = 5;   // after the rain curtains, which would grey it out
     this.boltLife = 0.22;
     this.flash = 1;
     this.group.add(this.bolt);
@@ -281,7 +341,7 @@ export class AirVisuals {
       });
       this.rain.geometry.attributes.position.needsUpdate = true;
     }
-    if (this.bolt) { this.boltLife -= dt; if (this.boltLife <= 0) { this.group.remove(this.bolt); this.bolt = null; } }
+    if (this.bolt) { this.boltLife -= dt; if (this.boltLife <= 0) this.clearBolt(); }
     this.flash = Math.max(0, this.flash - dt * 4);
 
     // debris and dust

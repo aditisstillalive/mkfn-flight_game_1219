@@ -80,6 +80,13 @@ export class Course {
     return Math.abs(along) < this.runway.length / 2 + 15 && Math.abs(across) < this.runway.width / 2 + 6;
   }
 
+  /** Lined up on the approach: inside a funnel off the touchdown end, pointing down the strip. */
+  onFinal(x, z, heading) {
+    const { along, across } = this.runwayLocal(x, z), rw = this.runway;
+    const dh = Math.abs(Math.atan2(Math.sin(heading - rw.heading), Math.cos(heading - rw.heading)));
+    return along > -rw.length / 2 - 1600 && along < rw.length / 2 && Math.abs(across) < rw.width + 40 + Math.max(0, -along - rw.length / 2) * 0.12 && dh < 0.5;
+  }
+
   buildRunway(rw, grass) {
     const geo = new THREE.PlaneGeometry(rw.width, rw.length);
     geo.rotateX(-Math.PI / 2);

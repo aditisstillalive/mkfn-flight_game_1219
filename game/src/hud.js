@@ -24,6 +24,14 @@ export function card(g, x, y, w, h, alpha = 0.5) {
   g.beginPath(); g.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 10); g.stroke();
 }
 
+/** The boxed live value on a tape: right-aligned in the speed/altitude boxes, centred for heading. */
+function readout(g, x, y, w, h, s, size) {
+  g.fillStyle = '#0b0f16'; g.strokeStyle = '#ffd25a'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill(); g.stroke();
+  if (size < 20) text(g, s, x + w / 2, y + h / 2, size, '#ffffff', 'center', '700');
+  else text(g, s, x + w - 12, y + h / 2 + 1, size, '#ffffff', 'right', '700');
+}
+
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const clockStr = (h) => `${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 
@@ -47,22 +55,37 @@ export class FlightHud {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
+  /** Screen position of a world point in HUD units, and whether it lies behind the camera. */
   project(camera, x, y, z) {
-    const v = this.v.set(x, y, z).project(camera);
     const behind = this.v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse).z > 0;
-    const p = new THREE.Vector3(x, y, z).project(camera);
-    return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h, behind, ndc: v };
+    const p = this.v.set(x, y, z).project(camera);
+    return { x: (p.x * 0.5 + 0.5) * this.w, y: (-p.y * 0.5 + 0.5) * this.h, behind };
   }
 
+  /**
+   * The HUD is laid out on a logical canvas and drawn at scale k (about 0.72 on a 1280×800 view), so the
+   * cards, tapes and panel together keep to roughly a quarter of the frame and the glider stays the hero.
+   */
   draw(run, camera, { night }) {
-    const g = this.g, W = this.w, H = this.h, p = run.plane;
-    const lit = night > 0.35;
+    const realW = this.w, realH = this.h;
+    const k = Math.max(0.55, Math.min(1, realH / 1110));
+    this.g.setTransform(this.dpr * k, 0, 0, this.dpr * k, 0, 0);
+    this.w = realW / k; this.h = realH / k;
+    try { this.drawAll(run, camera, night > 0.35); } finally {
+      this.w = realW; this.h = realH;
+      this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.g.globalAlpha = 1;
+    }
+  }
+
+  drawAll(run, camera, lit) {
+    const W = this.w, H = this.h, p = run.plane;
     const kmh = p.speed * KMH;
     this.drawTargetMarker(run, camera);
-    this.drawSpeedTape(W * 0.5 - 330, H * 0.5 - 150, kmh, p);
-    this.drawAltTape(W * 0.5 + 262, H * 0.5 - 150, p, run);
-    this.drawHeadingTape(W * 0.5, 22, p.heading);
-    this.drawAirPill(W * 0.5, 82, p);
+    this.drawSpeedTape(W * 0.5 - 420, H * 0.5 - 120, kmh, p);
+    this.drawAltTape(W * 0.5 + 360, H * 0.5 - 120, p, run);
+    this.drawHeadingTape(W * 0.5, 18, p.heading);
+    this.drawAirPill(W * 0.5, 76, p);
     this.drawWarnings(run);
     this.drawMessages(run);
     this.drawMissionCard(run, 16, 16);
@@ -70,38 +93,46 @@ export class FlightHud {
     this.drawEnergy(run, 16, H - 186);
     this.drawPanel(run, lit);
     this.drawMap(run, W - 104, H - 104, 88);
-    g.globalAlpha = 1;
   }
 
+  /** Tape numerals fade out toward the window's ends instead of being cut in half by its edge. */
+  tapeAlpha(yy, y, h) { return Math.max(0, Math.min(1, (Math.min(yy - y, y + h - yy) - 8) / 14)); }
+
   drawSpeedTape(x, y, kmh, p) {
-    const g = this.g, h = 300, w = 68;
-    card(g, x, y, w, h, 0.35);
+    const g = this.g, h = 240, w = 62;
+    card(g, x, y, w, h, 0.3);
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-    for (let v = Math.floor((kmh - 60) / 10) * 10; v <= kmh + 60; v += 10) {
+    for (let v = Math.floor((kmh - 50) / 10) * 10; v <= kmh + 50; v += 10) {
       const yy = y + h / 2 - (v - kmh) * 2.5;
       g.fillStyle = v >= SAILPLANE.vne * KMH ? '#ff5a4a' : '#e8eef4';
       g.fillRect(x + w - 14, yy, 14, v % 50 === 0 ? 2 : 1);
-      if (v % 20 === 0 && v >= 0) text(g, String(v), x + w - 20, yy, 13, '#e8eef4', 'right', '500');
+      if (v % 20 === 0 && v >= 0) {
+        g.globalAlpha = this.tapeAlpha(yy, y, h);
+        text(g, String(v), x + w - 20, yy, 13, '#e8eef4', 'right', '500');
+        g.globalAlpha = 1;
+      }
     }
     const stall = p.stallSpeed * KMH;
     g.fillStyle = 'rgba(255,90,74,0.55)';
     g.fillRect(x + w - 6, y + h / 2 - (stall - kmh) * 2.5, 6, h);
     g.restore();
-    g.fillStyle = '#0b0f16'; g.strokeStyle = '#ffd25a'; g.lineWidth = 2;
-    g.beginPath(); g.roundRect(x - 8, y + h / 2 - 20, w + 8, 40, 6); g.fill(); g.stroke();
-    text(g, String(Math.round(kmh)), x + w - 10, y + h / 2 + 1, 26, '#ffffff', 'right', '700');
+    readout(g, x - 8, y + h / 2 - 20, w + 8, 40, String(Math.round(kmh)), 26);
     text(g, 'SPD km/h', x + w / 2, y - 12, 13, '#ffd25a', 'center', '700');
   }
 
   drawAltTape(x, y, p, run) {
-    const g = this.g, h = 300, w = 80;
-    card(g, x, y, w, h, 0.35);
+    const g = this.g, h = 240, w = 76;
+    card(g, x, y, w, h, 0.3);
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-    for (let a = Math.floor((p.y - 150) / 25) * 25; a <= p.y + 150; a += 25) {
+    for (let a = Math.floor((p.y - 125) / 25) * 25; a <= p.y + 125; a += 25) {
       const yy = y + h / 2 - (a - p.y) * 1.0;
       g.fillStyle = '#e8eef4';
       g.fillRect(x, yy, a % 100 === 0 ? 16 : 9, a % 100 === 0 ? 2 : 1);
-      if (a % 100 === 0) text(g, String(a), x + 20, yy, 13, '#e8eef4', 'left', '500');
+      if (a % 100 === 0) {
+        g.globalAlpha = this.tapeAlpha(yy, y, h);
+        text(g, String(a), x + 20, yy, 13, '#e8eef4', 'left', '500');
+        g.globalAlpha = 1;
+      }
     }
     const groundY = y + h / 2 + (p.y - run.land.heightAt(p.x, p.z));
     if (groundY < y + h) { g.fillStyle = 'rgba(140,90,40,0.7)'; g.fillRect(x, groundY, w, h); }
@@ -110,9 +141,7 @@ export class FlightHud {
     const vb = Math.max(-80, Math.min(80, p.vario * 16));
     g.fillStyle = p.vario >= 0 ? '#5dff8a' : '#ff6a5a';
     g.fillRect(x - 7, y + h / 2 - Math.max(vb, 0), 5, Math.abs(vb));
-    g.fillStyle = '#0b0f16'; g.strokeStyle = '#ffd25a'; g.lineWidth = 2;
-    g.beginPath(); g.roundRect(x, y + h / 2 - 20, w + 12, 40, 6); g.fill(); g.stroke();
-    text(g, String(Math.round(p.y)), x + w + 4, y + h / 2 + 1, 26, '#ffffff', 'right', '700');
+    readout(g, x, y + h / 2 - 20, w + 12, 40, String(Math.round(p.y)), 26);
     text(g, 'ALT m', x + w / 2, y - 12, 13, '#ffd25a', 'center', '700');
     const agl = p.y - run.land.heightAt(p.x, p.z);
     text(g, `AGL ${Math.round(agl)}`, x + w / 2, y + h + 14, 13, agl < 80 ? '#ff8a6a' : '#cfd8e2', 'center', '600');
@@ -127,12 +156,14 @@ export class FlightHud {
       const n = ((d % 360) + 360) % 360;
       g.fillStyle = '#e8eef4';
       g.fillRect(xx, y + h - (n % 10 === 0 ? 12 : 7), 1.5, 12);
-      if (n % 30 === 0) text(g, ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' })[n] ?? String(n / 10), xx, y + 12, 13, n % 90 === 0 ? '#ffd25a' : '#e8eef4', 'center', '700');
+      if (n % 30 === 0) {
+        g.globalAlpha = this.tapeAlpha(xx, cx - w / 2, w);
+        text(g, ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' })[n] ?? String(n / 10), xx, y + 12, 13, n % 90 === 0 ? '#ffd25a' : '#e8eef4', 'center', '700');
+        g.globalAlpha = 1;
+      }
     }
     g.restore();
-    g.fillStyle = '#0b0f16'; g.strokeStyle = '#ffd25a'; g.lineWidth = 2;
-    g.beginPath(); g.roundRect(cx - 34, y + h - 2, 68, 28, 6); g.fill(); g.stroke();
-    text(g, `${String(Math.round(deg) % 360).padStart(3, '0')}°`, cx, y + h + 12, 18, '#ffffff', 'center', '700');
+    readout(g, cx - 34, y + h - 2, 68, 28, `${String(Math.round(deg) % 360).padStart(3, '0')}°`, 18);
     text(g, 'HDG', cx - 60, y + h + 12, 13, '#ffd25a', 'center', '700');
   }
 
@@ -152,7 +183,9 @@ export class FlightHud {
     if (p.stalled) list.push(['STALL', '#ff4a3a']);
     if (p.speed > SAILPLANE.vne * 0.95) list.push(['OVERSPEED', '#ff4a3a']);
     if (p.airKind === 'storm') list.push([`TURBULENCE — FRAME ${Math.round(p.health)}%`, '#e08bff']);
-    if (!p.onGround && agl < 60 && p.vy < -1.5 && !run.course.onRunway(p.x, p.z) && run.arrivalHeight() < 0) list.push(['TERRAIN — PULL UP', '#ffb03a']);
+    // ground proximity: not while lined up on final for the strip, where descending low is the point
+    const onFinal = run.course.onFinal(p.x, p.z, p.heading);
+    if (!p.onGround && agl < 60 && p.vy < -1.5 && !onFinal && !run.course.onRunway(p.x, p.z) && run.arrivalHeight() < 0) list.push(['TERRAIN — PULL UP', '#ffb03a']);
     if (p.brake > 0.05 && !p.onGround) list.push([`AIRBRAKES ${Math.round(p.brake * 100)}%`, '#9fd8ff']);
     list.forEach(([s, c], i) => {
       const flash = s === 'STALL' || s.startsWith('TERRAIN') ? (Math.sin(performance.now() / 120) > 0 ? 1 : 0.35) : 1;
@@ -259,7 +292,17 @@ export class FlightHud {
     const dist = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z);
     const label = `${t.label} · ${dist > 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m'}`;
     const onScreen = !s.behind && s.x > 40 && s.x < this.w - 40 && s.y > 40 && s.y < this.h - 40;
-    if (onScreen) {
+    // never frame the target across the glider itself (the strip on short final sits right under it):
+    // there the brackets give way to a small tag below the aircraft
+    const gp = this.project(camera, p.x, p.y, p.z);
+    const overGlider = onScreen && Math.abs(s.x - gp.x) < 300 && Math.abs(s.y - gp.y) < 130;
+    if (overGlider) {
+      const col = t.kind === 'ring' ? '#ffd25a' : '#ffffff';
+      const ty = gp.y + 150;
+      g.fillStyle = col;
+      g.beginPath(); g.moveTo(s.x, ty + 14); g.lineTo(s.x - 8, ty + 2); g.lineTo(s.x + 8, ty + 2); g.fill();
+      text(g, label, s.x, ty - 12, 14, col, 'center', '800');
+    } else if (onScreen) {
       const r = Math.max(14, Math.min(60, 2400 / Math.max(dist, 1) * 10));
       g.strokeStyle = t.kind === 'ring' ? '#ffd25a' : '#ffffff'; g.lineWidth = 2.5;
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {

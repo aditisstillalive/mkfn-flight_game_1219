@@ -5,11 +5,15 @@
 // cockpit view; altitude is the only fuel, refilled by thermals and ridge lift, spent by sink, airbrakes
 // and steep turns. Five missions over five generated landscapes (meadow, sea cliffs, desert mesas, alps,
 // a city at night under storm cells), each with its own goals, landing strip, rings, day-night light and
-// best-run ghost. screenshots/ holds four real renders of the game's own scenes (game/src/shots.js).
+// best-run ghost. screenshots/ holds four real renders of the game's own staged scenes (game/src/shots.js),
+// each a different biome and kind of air: an alpine sunset thermal, ridge lift on sea cliffs with the
+// ghost alongside, a night storm cell over the city, and short final over the desert strip.
 //
 // This program hands the entry in: it copies game/ and screenshots/ to the output directory (/output in
-// the grader, MAKEFUN_OUTPUT_DIR elsewhere), checks the screenshots against the gate's limits, and writes
-// dossier.json with the kit's buildDossier, unchanged under vendor/.
+// the grader, MAKEFUN_OUTPUT_DIR elsewhere), checks the gate's rows it can see from here (screenshots,
+// index.html's size, the dossier's size), writes dossier.json with the kit's buildDossier (unchanged under
+// vendor/), and says how much of the source text fitted under the judge's text cap.
+// Node 22, standard library only, well inside the grader's 10 seconds.
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -28,6 +32,9 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+/** Limits from RULES (The gate) that buildDossier does not apply itself. */
+const INDEX_MAX_BYTES = 1024 * 1024;
+const DOSSIER_MAX_BYTES = 1.5 * 1024 * 1024;
 
 /** Width and height of a PNG or baseline/progressive JPEG, read from its header. */
 function imageSize(bytes: Buffer): { w: number; h: number } | null {
@@ -71,14 +78,28 @@ mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(repo, 'screenshots'))) cpSync(join(repo, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
 const problems = screenshotProblems(join(out, 'screenshots'));
+const index = join(out, 'game', 'index.html');
+if (!existsSync(index) || !statSync(index).isFile()) problems.push('game/index.html is missing');
+else if (statSync(index).size > INDEX_MAX_BYTES) problems.push(`game/index.html: ${statSync(index).size} bytes (max ${INDEX_MAX_BYTES})`);
+
 if (problems.length > 0) {
-  console.error(`main.ts: screenshots/ would fail the gate:\n  ${problems.join('\n  ')}`);
+  console.error(`main.ts: the entry would fail the gate:\n  ${problems.join('\n  ')}`);
   process.exitCode = 1;
 } else {
   try {
     const dossier = buildDossier(out, caps);
     writeFileSync(join(out, 'dossier.json'), dossier);
-    console.log(`main.ts: wrote ${join(out, 'dossier.json')} (${Buffer.byteLength(dossier)} bytes)`);
+    const bytes = Buffer.byteLength(dossier);
+    console.log(`main.ts: wrote ${join(out, 'dossier.json')} (${bytes} bytes)`);
+    if (bytes > DOSSIER_MAX_BYTES) {
+      console.error(`main.ts: dossier.json is over the gate's ${DOSSIER_MAX_BYTES} bytes: shrink the screenshots`);
+      process.exitCode = 1;
+    }
+    // the source text the judge's outline is drawn from: say whether every file went in whole
+    const text: string = JSON.parse(Buffer.from(dossier).toString('utf8')).text ?? '';
+    const last = text.trimEnd().split('\n').pop() ?? '';
+    const cut = /left out/i.test(last);
+    console.log(`main.ts: source text ${Buffer.byteLength(text)} of ${caps.text_max_bytes} bytes${cut ? ` (cut: ${last.trim()})` : ', every source whole'}`);
   } catch (err) {
     if (!(err instanceof DossierError)) throw err;
     console.error(`main.ts: no dossier.json written: ${err.message}`);

@@ -66,6 +66,19 @@ function label(g, cx, cy, text, size, color, weight = '600') {
   g.fillText(text, cx, cy);
 }
 
+/** A readout in a black window: the text shrinks until it fits inside the window with a margin. */
+function windowLabel(g, cx, cy, w, h, text, color) {
+  g.shadowBlur = 0;
+  g.fillStyle = '#050506';
+  g.beginPath(); g.roundRect(cx - w / 2, cy - h / 2, w, h, 2); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 1; g.stroke();
+  let size = h * 0.78;
+  g.font = `700 ${size}px "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
+  const tw = g.measureText(text).width;
+  if (tw > w - 4) size *= (w - 4) / tw;
+  label(g, cx, cy + 0.5, text, size, color, '700');
+}
+
 function lighting(g, lit) {
   if (lit) { g.shadowColor = 'rgba(255,170,80,0.85)'; g.shadowBlur = 6; } else { g.shadowBlur = 0; }
 }
@@ -100,9 +113,8 @@ export function drawAltimeter(g, cx, cy, r, m, lit) {
   lighting(g, lit);
   ticks(g, cx, cy, r, -Math.PI / 2, Math.PI * 1.5, 50, 5, lit);
   for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * TAU; label(g, cx + Math.cos(a) * r * 0.64, cy + Math.sin(a) * r * 0.64, String(i), r * 0.2, ink(lit), '700'); }
-  g.shadowBlur = 0;
-  g.fillStyle = '#050506'; g.fillRect(cx - r * 0.42, cy + r * 0.2, r * 0.84, r * 0.26);
-  label(g, cx, cy + r * 0.33, `${Math.round(m)} m`, r * 0.19, lit ? '#ffd9a0' : '#ffffff', '700');
+  // the drum sits between the 4 and the 6, clear of the dial numerals
+  windowLabel(g, cx, cy + r * 0.27, r * 0.62, r * 0.22, `${Math.round(m)} m`, lit ? '#ffd9a0' : '#ffffff');
   label(g, cx, cy - r * 0.3, 'ALT', r * 0.13, ink(lit));
   needle(g, cx, cy, -Math.PI / 2 + ((m % 10000) / 10000) * TAU, r * 0.5, '#d8d8d0', 5, 0.1);
   needle(g, cx, cy, -Math.PI / 2 + ((m % 1000) / 1000) * TAU, r * 0.86);
@@ -176,10 +188,8 @@ export function drawGMeter(g, cx, cy, r, gload, limit, health, lit) {
   ticks(g, cx, cy, r, A0, A0 + SWEEP, 16, 2, lit);
   for (let x = -2; x <= 6; x += 2) { const a = ang(x); label(g, cx + Math.cos(a) * r * 0.62, cy + Math.sin(a) * r * 0.62, String(x), r * 0.18, ink(lit), '700'); }
   label(g, cx, cy - r * 0.3, 'G LOAD', r * 0.12, ink(lit));
-  g.shadowBlur = 0;
   const hc = health > 70 ? '#7dff9a' : health > 35 ? '#ffc23a' : '#ff5a4a';
-  g.fillStyle = '#050506'; g.fillRect(cx - r * 0.46, cy + r * 0.22, r * 0.92, r * 0.24);
-  label(g, cx, cy + r * 0.34, `FRAME ${Math.max(0, Math.round(health))}%`, r * 0.14, hc, '700');
+  windowLabel(g, cx, cy + r * 0.3, r * 0.7, r * 0.2, `FRAME ${Math.max(0, Math.round(health))}%`, hc);
   needle(g, cx, cy, ang(gload), r * 0.86);
   cap(g, cx, cy);
   glass(g, cx, cy, r);

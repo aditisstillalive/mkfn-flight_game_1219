@@ -47,7 +47,7 @@ function decalTexture(text, bg, fg) {
 export function buildSailplane({ ghost = false } = {}) {
   const group = new THREE.Group();
   const white = ghost
-    ? new THREE.MeshBasicMaterial({ color: 0x9fe7ff, transparent: true, opacity: 0.32, depthWrite: false })
+    ? new THREE.MeshBasicMaterial({ color: 0xb4f0ff, transparent: true, opacity: 0.55, depthWrite: false })
     : new THREE.MeshPhongMaterial({ color: 0xf6f4ee, specular: 0x666666, shininess: 70 });
   const red = ghost ? white : new THREE.MeshPhongMaterial({ color: 0xd8362a, specular: 0x444444, shininess: 50 });
   const glass = ghost ? white : new THREE.MeshPhongMaterial({ color: 0x1b2a3c, specular: 0xbfd8ff, shininess: 140, transparent: true, opacity: 0.88 });

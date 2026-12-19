@@ -217,13 +217,15 @@ export class TerrainStreamer {
   }
 }
 
-/** A water plane that follows the glider at the biome's water level. */
+/** Water disc following the glider; kept inside the always-built chunks so it never overhangs the land. */
 export function makeWater(land, color) {
   if (land.waterLevel < -1000) return null;
-  const geo = new THREE.PlaneGeometry(WORLD.chunkSize * 14, WORLD.chunkSize * 14, 1, 1);
+  const radius = WORLD.chunkSize * WORLD.viewChunks - 150;
+  const geo = new THREE.CircleGeometry(radius, 64);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.MeshPhongMaterial({ color, shininess: 90, specular: 0x8899aa, transparent: true, opacity: 0.9 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = land.waterLevel;
+  mesh.renderOrder = -1;   // first of the see-through things, so ghost, clouds and rain draw over it
   return mesh;
 }

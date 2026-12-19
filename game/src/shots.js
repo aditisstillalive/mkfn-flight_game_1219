@@ -2,24 +2,42 @@
 // by the autopilot for a few seconds) so the maker's screenshots are reproducible.
 import { autopilot } from './missionRun.js';
 
+/** A best-run ghost on the glider's line, offset ahead/right/up so the rival is in frame. */
+function stageGhost(run, { ahead, right, up, score, settle, bank = run.plane.bank * 0.6 }) {
+  const p = run.plane, h = p.heading, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
+  const t0 = p.flightTime, samples = [];
+  for (let t = 0; t <= t0 + settle + 10; t += 0.2) {
+    const d = ahead + (t - t0) * p.speed;
+    samples.push([p.x + fx * d + rx * right, p.y + up, p.z + fz * d + rz * right, h, 0.02, bank]);
+  }
+  run.best = { score, summary: 'staged', samples };
+}
+
 export const SHOTS = {
-  /** Sunset Spiral: banked in the evening thermal, the gold ring ahead, the valley strip below. */
+  /** Sunset Spiral: banked toward the low sun in the evening thermal, the gold ring up ahead. */
   cover: {
     mission: 3, settle: 1,
+    // close over the right wing so the sunlit upper surface and the ring both read
+    framing: { back: 14, up: 4.4, side: 2.5, lookAhead: 34, rollFollow: 0.3 },
     stage(run) {
-      // rolling into the thermal along the ring's line, ring dead ahead, sun low on the left
+      // on the ring's line, a little left and below it, rolling left toward the sun into the thermal
       const r = run.course.rings[0], h = r.heading;
-      Object.assign(run.plane, { x: r.x - Math.sin(h) * 230 + Math.cos(h) * 70, z: r.z + Math.cos(h) * 230 + Math.sin(h) * 70, y: r.y - 20, heading: h - 0.06, bank: 0.34, speed: 27, gamma: 0.0 });
+      Object.assign(run.plane, { x: r.x - Math.sin(h) * 250 - Math.cos(h) * 4, z: r.z + Math.cos(h) * 250 - Math.sin(h) * 4, y: r.y - 14, heading: h + 0.05, bank: -0.4, speed: 27, gamma: 0.0 });
+      // the evening thermal is centred just inside the left turn, so the glider is in its lift
+      const t = run.air.thermals[r.inThermal?.thermal ?? 0];
+      const cx = run.plane.x - Math.cos(h) * 90 + Math.sin(h) * 40, cz = run.plane.z - Math.sin(h) * 90 - Math.cos(h) * 40;
+      Object.assign(t, { x: cx, z: cz, sx: cx, sz: cz, age: 120 });
       run.plane.ballast = 64;
       run.plane.distance = 3880;
       run.plane.flightTime = 254;
       run.hours = 17.62;
     },
-    fly: (run) => autopilot(run.plane, 0.34, 27),
+    fly: (run) => autopilot(run.plane, -0.4, 27),
   },
-  /** Cliff Line: low along the sea cliffs in ridge lift, the ring line stretching ahead. */
+  /** Cliff Line: low along the sea cliffs in ridge lift, racing the best-run ghost down the ring line. */
   ridge: {
     mission: 1, settle: 4,
+    framing: { back: 17, up: 4.6, side: -2, lookAhead: 40 },
     stage(run) {
       const a = run.course.rings[1], b = run.course.rings[2];
       const h = Math.atan2(b.x - a.x, -(b.z - a.z));
@@ -28,8 +46,11 @@ export const SHOTS = {
       run.course.rings[0].passed = true;
       run.ringsPassed = 1;
       run.plane.distance = 2140;
+      run.plane.flightTime = 166;   // 2.1 km of ridge run at about 13 m/s made good
     },
     fly: (run) => autopilot(run.plane, -0.1, 33),
+    // placed after the settle, from the glider's final pose, so the rival sits ahead-left over the sea
+    finally: (run) => stageGhost(run, { ahead: 36, right: -13, up: -8, bank: 0.3, score: 2860, settle: 0 }),
   },
   /** Storm Front: night over Lantern City, a storm cell striking beside the glider, the lit runway beyond. */
   storm: {
@@ -38,18 +59,21 @@ export const SHOTS = {
       const r = run.course.rings[1];
       Object.assign(run.plane, { x: r.x - 60, z: r.z + 820, y: r.y + 60, heading: 0.04, bank: 0.18, speed: 36 });
       const s = run.air.storms[0];
-      s.x = run.plane.x - 520; s.z = run.plane.z - 760; s.vx = 0; s.vz = 0;   // ahead-left, its edge on the glider
+      s.x = run.plane.x - 330; s.z = run.plane.z - 880; s.vx = 0; s.vz = 0;   // ahead-left, its edge on the glider
       run.course.nextRing = 1; run.course.rings[0].passed = true; run.ringsPassed = 1;
       run.plane.health = 74;
       run.plane.distance = 3020;
       run.plane.flightTime = 141;
     },
     fly: (run) => autopilot(run.plane, 0.18, 36),
-    finally(run) { run.visuals.strike(run.air.storms[0]); },
+    framing: { back: 16, up: 4.4, side: 1.5, lookAhead: 36 },
+    // the bolt comes down near the cell's core, which sits ahead-left in view
+    finally(run) { run.visuals.strike(run.air.storms[0], 0.3); },
   },
   /** Mesa Crossing: short final over the threshold with airbrakes out, mesas glowing behind. */
   landing: {
     mission: 2, settle: 3.2,
+    framing: { back: 16, up: 4.2, side: -1.5, lookAhead: 40 },
     stage(run) {
       const rw = run.layout.runway, t = run.course.threshold;
       Object.assign(run.plane, { x: t.x + 2, z: t.z + 150, y: rw.elev + 14, heading: rw.heading, bank: 0, speed: 26, gamma: -0.07, brake: 0.55 });
